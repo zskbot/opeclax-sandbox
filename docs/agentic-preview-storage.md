@@ -16,9 +16,9 @@ The D1 database is isolated from both AutoBot databases. The Worker binds only t
 
 ## Authentication and data boundaries
 
-Cloudflare Access protects the Worker. The Access policy allows only the account owner email configured in the Cloudflare Access app. The Worker also checks `ctx.access.getIdentity()` and fails closed for record and event routes when no authenticated identity is present.
+GitHub OAuth is the application authentication provider. The Worker validates the OAuth `state`, exchanges the one-time code server-side, reads the GitHub numeric user ID, and creates a seven-day opaque session. Only a SHA-256 hash of the session token is stored in D1; the browser receives an HttpOnly, Secure cookie. The GitHub OAuth Client Secret is a Worker secret and is never exposed to browser code or committed to Git.
 
-Records are partitioned by the normalized Access identity email. The client sends browser credentials; no service token or D1 credential is embedded in the browser. CORS is restricted to the OPECLAX GitHub Pages origin and matching OPECLAX Pages preview hosts. Access OPTIONS preflight bypass is enabled so browser preflight can complete before authenticated requests.
+Records are partitioned by immutable GitHub numeric user ID (`github:<id>`), not by mutable username or email. The Worker fails closed for record and event routes when no valid session exists. CORS remains restricted to the OPECLAX GitHub Pages origin and matching OPECLAX Pages preview hosts. The Worker console is same-origin with its API. Cross-site cookie behavior from external Pages origins must be verified in Safari before declaring the full React Studio integration complete.
 
 ## Persistence model
 
@@ -26,7 +26,7 @@ Records are partitioned by the normalized Access identity email. The client send
 - `agentic_events`: append-only record upsert audit events.
 - Workspace snapshots are upserted, not appended indefinitely.
 - Payloads are limited to 16 KB per snapshot.
-- The UI retains a localStorage cache as an offline fallback and can reconnect after Cloudflare Access authentication.
+- The UI retains a localStorage cache as an offline fallback and can reconnect after GitHub OAuth authentication.
 
 The workflow runner remains simulation-only. D1 persistence does not enable shell, browser, GUI, network tools, or external execution.
 
@@ -42,9 +42,10 @@ Use the checked-in `wrangler.toml` and `migrations/0001_agentic_storage.sql` fro
 
 1. Confirm the D1 database contains `agentic_records` and `agentic_events`.
 2. Confirm Worker settings bind `DB` to the exact D1 UUID above.
-3. Open the Worker Preview console and complete Cloudflare Access login.
-4. Return to Agentic Studio, select **Reconnect**, create or edit a test agent/workflow, and verify the snapshot appears in D1.
-5. Open another browser session authenticated through the same Access identity and verify the snapshot loads.
-6. Confirm a different Access identity cannot read the owner's rows.
+3. Configure the GitHub OAuth App callback as `https://opeclax-agentic-preview-api.websandbox-autobot-staging.workers.dev/auth/callback` and add Worker secrets `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+4. Open the Worker Preview console and sign in with GitHub.
+5. Create or edit a test workspace snapshot and verify it appears in D1.
+6. Open another browser session with the same GitHub account and verify the snapshot loads.
+7. Sign in with a different GitHub account and confirm it cannot read the first account's rows.
 
 GitHub Actions currently fails before any workflow step starts; no TypeScript/build/test result is claimed until the CI runner issue is resolved. Creating a dedicated Pages UI project in Cloudflare Primary also returned Cloudflare error 8000011 (internal Pages Git installation issue), so the Worker API is deployed but the frontend branch has not yet been built/deployed to a new Pages URL.
