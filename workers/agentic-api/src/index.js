@@ -27,7 +27,8 @@ async function api(path,options){const response=await fetch(path,Object.assign({
 async function refresh(){const status=await api("/api/agentic/status");if(!status.authenticated){$("status").innerHTML='<span class="warn">SIGN IN REQUIRED</span> · Use “Sign in with GitHub” above';return}const records=await api("/api/agentic/records?type=workspace&limit=5");$("status").innerHTML='<span class="ok">CONNECTED</span> · '+(status.identity||"GitHub identity verified")+' · D1 '+status.storage;$("output").textContent=JSON.stringify({status,records},null,2)}
 $("load").onclick=async()=>{try{await refresh()}catch(e){$("status").innerHTML='<span class="warn">NEEDS ATTENTION</span> · '+e.message;$("output").textContent=String(e)}};
 $("save").onclick=async()=>{try{const payload=JSON.parse($("payload").value);const saved=await api("/api/agentic/records",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"workspace",name:"default",payload})});await refresh();$("output").textContent=JSON.stringify({saved},null,2)+"\n\n"+$("output").textContent}catch(e){$("status").innerHTML='<span class="warn">SAVE FAILED</span> · '+e.message;$("output").textContent=String(e)}};
-$("logout").onclick=async()=>{try{await api("/auth/logout",{method:"POST"});location.reload()}catch(e){$("output").textContent=String(e)}};\n$("events").onclick=async()=>{try{const events=await api("/api/agentic/events?limit=50");$("output").textContent=JSON.stringify(events,null,2)}catch(e){$("output").textContent=String(e)}};
+$("logout").onclick=async()=>{try{await api("/auth/logout",{method:"POST"});location.reload()}catch(e){$("output").textContent=String(e)}};
+$("events").onclick=async()=>{try{const events=await api("/api/agentic/events?limit=50");$("output").textContent=JSON.stringify(events,null,2)}catch(e){$("output").textContent=String(e)}};
 void refresh().catch(e=>{$("status").innerHTML='<span class="warn">ACCESS REQUIRED</span> · '+e.message;$("output").textContent=String(e)});
 </script></body></html>`;
 
@@ -96,7 +97,10 @@ export default {
       const now = new Date();
       const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
       await env.DB.prepare("INSERT INTO agentic_sessions (session_hash, owner_id, github_login, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(await sha256(token), ownerId, String(githubUser.login).slice(0, 80), now.toISOString(), expires).run();
-      return new Response(null, { status: 302, headers: { location: "/preview", "set-cookie": [sessionCookie(token), clearCookie("agentic_oauth_state")], "cache-control": "no-store" } });
+      const headers = new Headers({ location: "/preview", "cache-control": "no-store" });
+      headers.append("set-cookie", sessionCookie(token));
+      headers.append("set-cookie", clearCookie("agentic_oauth_state"));
+      return new Response(null, { status: 302, headers });
     }
     if (url.pathname === "/auth/logout" && request.method === "POST") {
       if (origin !== url.origin && !allowedOrigin(origin)) return json({ ok: false, error: "ORIGIN_NOT_ALLOWED" }, 403);
