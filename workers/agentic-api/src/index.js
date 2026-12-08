@@ -49,19 +49,22 @@ const sha256 = async value => {
 };
 const clearCookie = name => name + "=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0";
 const sessionCookie = token => "agentic_session=" + encodeURIComponent(token) + "; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=604800";
-const stateCookie = state => "agentic_oauth_state=" + encodeURIComponent(state) + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600";
+const stateCookie = (state, returnTo = "") => "agentic_oauth_state=" + encodeURIComponent(JSON.stringify({ state, returnTo })) + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600";
 const readSession = async (request, env) => {
-  const token = cookieValue(request, "agentic_session");
+  const authorization = request.headers.get("Authorization") || "";
+  const bearer = authorization.match(/^Bearer\\s+([a-f0-9]{64})$/i)?.[1] || "";
+  const token = bearer || cookieValue(request, "agentic_session");
   if (!token || token.length < 40) return null;
-  const row = await env.DB.prepare("SELECT owner_id, github_login FROM agentic_sessions WHERE session_hash = ? AND expires_at > ?").bind(await sha256(token), new Date().toISOString()).first();
-  return row ? { ownerId: row.owner_id, login: row.github_login } : null;
+  const tokenHash = await sha256(token);
+  const row = await env.DB.prepare("SELECT owner_id, github_login FROM agentic_sessions WHERE session_hash = ? AND expires_at > ?").bind(tokenHash, new Date().toISOString()).first();
+  return row ? { ownerId: row.owner_id, login: row.github_login, tokenHash } : null;
 };
 
 export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get("Origin") || "";
     const corsOrigin = allowedOrigin(origin) ? origin : "";
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...(corsOrigin ? { "access-control-allow-origin": corsOrigin, "access-control-allow-credentials": "true", "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400", "vary": "Origin" } : {}) } });
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...(corsOrigin ? { "access-control-allow-origin": corsOrigin, "access-control-allow-credentials": "true", "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type,authorization", "access-control-max-age": "86400", "vary": "Origin" } : {}) } });
     const url = new URL(request.url);
     const session = await readSession(request, env);
     if ((url.pathname === "/" || url.pathname === "/preview") && request.method === "GET") {
@@ -71,19 +74,26 @@ export default {
     if (url.pathname === "/auth/github" && request.method === "GET") {
       if (!env.GITHUB_CLIENT_ID) return json({ ok: false, error: "OAUTH_NOT_CONFIGURED", message: "GitHub OAuth Client ID is not configured." }, 503);
       const state = randomHex(24);
+      const requestedReturnTo = url.searchParams.get("return_to") || "";
+      let returnTo = "";
+      if (requestedReturnTo) {
+        try { const target = new URL(requestedReturnTo); if (target.protocol !== "https:" || !allowedOrigin(target.origin)) return json({ ok: false, error: "RETURN_URL_NOT_ALLOWED" }, 400); returnTo = target.toString().split("#")[0]; }
+        catch { return json({ ok: false, error: "INVALID_RETURN_URL" }, 400); }
+      }
       const callback = new URL("/auth/callback", url.origin).toString();
       const authorize = new URL("https://github.com/login/oauth/authorize");
       authorize.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
       authorize.searchParams.set("redirect_uri", callback);
       authorize.searchParams.set("scope", "read:user");
       authorize.searchParams.set("state", state);
-      return new Response(null, { status: 302, headers: { location: authorize.toString(), "set-cookie": stateCookie(state), "cache-control": "no-store" } });
+      return new Response(null, { status: 302, headers: { location: authorize.toString(), "set-cookie": stateCookie(state, returnTo), "cache-control": "no-store" } });
     }
     if (url.pathname === "/auth/callback" && request.method === "GET") {
       const state = url.searchParams.get("state") || "";
-      const savedState = cookieValue(request, "agentic_oauth_state");
+      let savedState = null;
+      try { savedState = JSON.parse(cookieValue(request, "agentic_oauth_state") || "null"); } catch { savedState = null; }
       const code = url.searchParams.get("code") || "";
-      if (!state || !savedState || state !== savedState || !code) return new Response("GitHub OAuth state validation failed. Return to Preview and try again.", { status: 400, headers: { "set-cookie": clearCookie("agentic_oauth_state") } });
+      if (!state || !savedState?.state || state !== savedState.state || !code) return new Response("GitHub OAuth state validation failed. Return to Preview and try again.", { status: 400, headers: { "set-cookie": clearCookie("agentic_oauth_state") } });
       if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return new Response("GitHub OAuth is not fully configured. Ask the Preview administrator to set Worker secrets.", { status: 503, headers: { "set-cookie": clearCookie("agentic_oauth_state") } });
       const callback = new URL("/auth/callback", url.origin).toString();
       const tokenResponse = await fetch("https://github.com/login/oauth/access_token", { method: "POST", headers: { accept: "application/json", "content-type": "application/json" }, body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: callback }) });
@@ -99,15 +109,16 @@ export default {
       const now = new Date();
       const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
       await env.DB.prepare("INSERT INTO agentic_sessions (session_hash, owner_id, github_login, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(await sha256(token), ownerId, String(githubUser.login).slice(0, 80), now.toISOString(), expires).run();
-      const headers = new Headers({ location: "/preview", "cache-control": "no-store" });
+      const returnTo = typeof savedState.returnTo === "string" ? savedState.returnTo : "";
+      const destination = returnTo ? returnTo + "#agentic_token=" + encodeURIComponent(token) : "/preview";
+      const headers = new Headers({ location: destination, "cache-control": "no-store", "referrer-policy": "no-referrer" });
       headers.append("set-cookie", sessionCookie(token));
       headers.append("set-cookie", clearCookie("agentic_oauth_state"));
       return new Response(null, { status: 302, headers });
     }
     if (url.pathname === "/auth/logout" && request.method === "POST") {
       if (origin !== url.origin && !allowedOrigin(origin)) return json({ ok: false, error: "ORIGIN_NOT_ALLOWED" }, 403);
-      const token = cookieValue(request, "agentic_session");
-      if (token) await env.DB.prepare("DELETE FROM agentic_sessions WHERE session_hash = ?").bind(await sha256(token)).run();
+      if (session?.tokenHash) await env.DB.prepare("DELETE FROM agentic_sessions WHERE session_hash = ?").bind(session.tokenHash).run();
       return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": clearCookie("agentic_session"), ...(corsOrigin ? { "access-control-allow-origin": corsOrigin, "access-control-allow-credentials": "true", "vary": "Origin" } : {}) } });
     }
     if (url.pathname === "/health" && request.method === "GET") {
