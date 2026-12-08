@@ -46,3 +46,6 @@ button,
 [data-slot="button"] {
   border-radius: 0 !important;
 }
+
+/* Keep the desktop launcher and MVP controls consistently square. */
+button, [role="button"], [data-slot="button"], .desktop-icon { border-radius: 0 !important; }
