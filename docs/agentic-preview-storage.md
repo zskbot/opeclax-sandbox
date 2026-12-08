@@ -7,7 +7,7 @@
 - Database ID: `006a03cb-426d-462c-919b-553d3ec5c632`
 - Worker: `opeclax-agentic-preview-api`
 - Preview API: https://opeclax-agentic-preview-api.websandbox-autobot-staging.workers.dev
-- Health route: `GET /health`
+- Preview console: `GET /preview` (root `/` also opens the console)\n- Health route: `GET /health`
 - Status route: `GET /api/agentic/status`
 - Workspace read/write: `GET|POST /api/agentic/records`
 - Event history: `GET /api/agentic/events`
@@ -42,7 +42,7 @@ Use the checked-in `wrangler.toml` and `migrations/0001_agentic_storage.sql` fro
 
 1. Confirm the D1 database contains `agentic_records` and `agentic_events`.
 2. Confirm Worker settings bind `DB` to the exact D1 UUID above.
-3. Open the Worker health URL and complete Cloudflare Access login.
+3. Open the Worker Preview console and complete Cloudflare Access login.
 4. Return to Agentic Studio, select **Reconnect**, create or edit a test agent/workflow, and verify the snapshot appears in D1.
 5. Open another browser session authenticated through the same Access identity and verify the snapshot loads.
 6. Confirm a different Access identity cannot read the owner's rows.
