@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Activity, Bot, Check, ChevronRight, CircleAlert, Clock3, GitBranch, Layers3, ListChecks, Pause, Play, Plus, RotateCcw, ShieldCheck, Square, Workflow, X } from "lucide-react";
 import { Link } from "wouter";
-import { AGENTIC_ACCESS_URL, loadSharedWorkspace, saveSharedWorkspace } from "../lib/agentic-storage";
+import { getAgenticAuthUrl, loadSharedWorkspace, saveSharedWorkspace } from "../lib/agentic-storage";
 
 type Agent = { id: string; name: string; role: string; tools: string[]; enabled: boolean };
 type Step = { id: string; name: string; agentId: string; kind: "plan" | "execute" | "review"; instruction: string };
@@ -142,7 +142,7 @@ export default function AgenticStudio() {
     <header className="flex h-14 items-center justify-between border-b border-[#262626] px-4 sm:px-6">
       <div className="flex items-center gap-3"><Link href="/" className="grid h-8 w-8 place-items-center border border-[#303030] text-[#aaa] hover:text-white"><ChevronRight className="rotate-180" size={16}/></Link><div className="grid h-7 w-7 place-items-center bg-white text-black"><Layers3 size={16}/></div><div><div className="text-sm font-semibold tracking-wide">OPECLAX <span className="font-normal text-[#888]">AGENTIC</span></div><div className="text-[10px] uppercase tracking-[.18em] text-[#666]">MVP · Preview</div></div></div>
       <div className="flex items-center gap-2">
-        <a href={AGENTIC_ACCESS_URL} target="_blank" rel="noreferrer" className="flex h-8 items-center border border-[#333] px-2 text-[10px] text-[#aaa] hover:text-white">Authorize storage</a>
+        <a href={getAgenticAuthUrl()} className="flex h-8 items-center border border-[#333] px-2 text-[10px] text-[#aaa] hover:text-white">Authorize storage</a>
         <button onClick={() => void reconnectSharedStorage()} className="h-8 border border-[#444] px-2 text-[10px] hover:bg-white hover:text-black">Reconnect</button>
         <span className={`flex items-center gap-2 text-[10px] uppercase tracking-wider ${syncState === "connected" ? "text-emerald-300" : "text-amber-300"}`}><span className={`h-1.5 w-1.5 ${syncState === "connected" ? "bg-emerald-400" : "bg-amber-400"}`}/> {syncState === "connected" ? "D1 shared" : syncState === "connecting" ? "Connecting" : "Local cache"}</span>
       </div>
