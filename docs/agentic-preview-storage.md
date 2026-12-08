@@ -18,7 +18,7 @@ The D1 database is isolated from both AutoBot databases. The Worker binds only t
 
 GitHub OAuth is the application authentication provider. The Worker validates the OAuth `state`, exchanges the one-time code server-side, reads the GitHub numeric user ID, and creates a seven-day opaque session. Only a SHA-256 hash of the session token is stored in D1; the browser receives an HttpOnly, Secure cookie. The GitHub OAuth Client Secret is a Worker secret and is never exposed to browser code or committed to Git. Login is restricted by the `GITHUB_ALLOWED_USERS` Worker variable; set it to the approved GitHub login (for this Preview, `zskbot`).
 
-Records are partitioned by immutable GitHub numeric user ID (`github:<id>`), not by mutable username or email. The Worker fails closed for record and event routes when no valid session exists. CORS remains restricted to the OPECLAX GitHub Pages origin and matching OPECLAX Pages preview hosts. The Worker console is same-origin with its API. Cross-site cookie behavior from external Pages origins must be verified in Safari before declaring the full React Studio integration complete.
+Records are partitioned by immutable GitHub numeric user ID (`github:<id>`), not by mutable username or email. The Worker fails closed for record and event routes when no valid session exists. CORS remains restricted to the OPECLAX GitHub Pages origin and matching OPECLAX Pages preview hosts, and explicitly permits the `Authorization` header. The React Studio uses Bearer authentication rather than third-party cookies, avoiding Safari cross-site cookie restrictions. The Worker console remains same-origin and uses its HttpOnly cookie.
 
 ## Persistence model
 
@@ -26,7 +26,7 @@ Records are partitioned by immutable GitHub numeric user ID (`github:<id>`), not
 - `agentic_events`: append-only record upsert audit events.
 - Workspace snapshots are upserted, not appended indefinitely.
 - Payloads are limited to 16 KB per snapshot.
-- The UI retains a localStorage cache as an offline fallback and can reconnect after GitHub OAuth authentication.
+- The UI retains a localStorage workspace cache as an offline fallback. The bearer session token is kept separately in tab-scoped `sessionStorage`, not in the workspace cache.
 
 The workflow runner remains simulation-only. D1 persistence does not enable shell, browser, GUI, network tools, or external execution.
 
