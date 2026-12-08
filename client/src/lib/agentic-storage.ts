@@ -5,7 +5,7 @@ export type AgenticWorkspaceSnapshot = {
 };
 
 export const AGENTIC_API_BASE = "https://opeclax-agentic-preview-api.websandbox-autobot-staging.workers.dev";
-export const AGENTIC_ACCESS_URL = `${AGENTIC_API_BASE}/health`;
+export const AGENTIC_ACCESS_URL = `${AGENTIC_API_BASE}/preview`;
 
 export async function loadSharedWorkspace(): Promise<AgenticWorkspaceSnapshot | null> {
   const response = await fetch(`${AGENTIC_API_BASE}/api/agentic/records?type=workspace&limit=1`, {
