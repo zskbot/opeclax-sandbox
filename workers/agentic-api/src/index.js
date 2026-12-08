@@ -92,6 +92,8 @@ export default {
       const userResponse = await fetch("https://api.github.com/user", { headers: { authorization: "Bearer " + tokenData.access_token, accept: "application/vnd.github+json", "user-agent": "OPECLAX-Agentic-Preview" } });
       const githubUser = await userResponse.json().catch(() => ({}));
       if (!userResponse.ok || !githubUser.id || !githubUser.login) return new Response("Could not verify the GitHub account.", { status: 502, headers: { "set-cookie": clearCookie("agentic_oauth_state") } });
+      const allowedUsers = String(env.GITHUB_ALLOWED_USERS || "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+      if (!allowedUsers.includes(String(githubUser.login).toLowerCase())) return new Response("This GitHub account is not allowed to use this Preview.", { status: 403, headers: { "set-cookie": clearCookie("agentic_oauth_state") } });
       const ownerId = "github:" + String(githubUser.id);
       const token = randomHex(32);
       const now = new Date();
@@ -114,7 +116,7 @@ export default {
     }
     if (url.pathname === "/api/agentic/status" && request.method === "GET") return json({ ok: true, provider: "openai", api: "responses", enabled: false, configured: false, model: null, storage: "d1", sharedStorage: true, auth: "github-oauth", authenticated: Boolean(session), identity: session?.login ?? null, capabilities: ["shared-records", "event-log", "github-oauth"], unavailable: ["openai-provider", "mcp-runtime", "skills-runtime", "streaming"] }, 200, corsOrigin);
     if (!url.pathname.startsWith("/api/agentic/")) return json({ ok: false, error: "NOT_FOUND" }, 404, corsOrigin);
-    if (!corsOrigin && origin) return json({ ok: false, error: "ORIGIN_NOT_ALLOWED" }, 403);
+    if (request.method === "POST" && (!origin || (!corsOrigin && origin !== url.origin))) return json({ ok: false, error: "ORIGIN_NOT_ALLOWED" }, 403);
     const ownerId = session?.ownerId || "";
     if (!ownerId) return json({ ok: false, error: "AUTH_REQUIRED", message: "Sign in with GitHub to use shared Preview storage." }, 401, corsOrigin);
     if (url.pathname === "/api/agentic/records" && request.method === "GET") {
