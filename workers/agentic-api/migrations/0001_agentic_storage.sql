@@ -21,3 +21,6 @@ CREATE TABLE IF NOT EXISTS agentic_events (
 );
 CREATE INDEX IF NOT EXISTS idx_agentic_events_owner_created
   ON agentic_events(owner_id, created_at DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_agentic_records_owner_type_name
+  ON agentic_records(owner_id, record_type, name);
