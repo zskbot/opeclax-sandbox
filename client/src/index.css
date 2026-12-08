@@ -52,3 +52,10 @@ button,
 .desktop-app .desktop-icon {
   border-radius: 0 !important;
 }
+
+/* Keep every desktop launcher and interactive control square-cornered. */
+button,
+[role="button"],
+[data-slot="button"],
+.desktop-app,
+.desktop-app .desktop-icon { border-radius: 0 !important; }
