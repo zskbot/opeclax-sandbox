@@ -72,7 +72,7 @@ export default function AgenticStudio() {
     }).catch(() => {
       if (!cancelled) {
         setSyncState("local");
-        setNotice("Không ghi được D1 Preview. Dữ liệu vẫn còn trong local cache; hãy xác thực Cloudflare Access rồi kết nối lại.");
+        setNotice("Không ghi được D1 Preview. Dữ liệu vẫn còn trong local cache; hãy đăng nhập GitHub trong Worker Preview rồi kết nối lại.");
       }
     });
     return () => { cancelled = true; };
@@ -87,7 +87,7 @@ export default function AgenticStudio() {
       setNotice("Đã kết nối shared D1 Preview.");
     } catch {
       setSyncState("local");
-      setNotice("Chưa xác thực Cloudflare Access. Mở Authorize storage, đăng nhập rồi bấm Reconnect.");
+      setNotice("Chưa có GitHub session. Mở Authorize storage, đăng nhập GitHub rồi bấm Reconnect.");
     }
   }
   const workflow = data.workflows.find(w => w.id === selectedWorkflow) ?? data.workflows[0];
