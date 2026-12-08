@@ -47,4 +47,4 @@ Use the checked-in `wrangler.toml` and `migrations/0001_agentic_storage.sql` fro
 5. Open another browser session authenticated through the same Access identity and verify the snapshot loads.
 6. Confirm a different Access identity cannot read the owner's rows.
 
-GitHub Actions currently fails before any workflow step starts; no TypeScript/build/test result is claimed until the CI runner issue is resolved.
+GitHub Actions currently fails before any workflow step starts; no TypeScript/build/test result is claimed until the CI runner issue is resolved. Creating a dedicated Pages UI project in Cloudflare Primary also returned Cloudflare error 8000011 (internal Pages Git installation issue), so the Worker API is deployed but the frontend branch has not yet been built/deployed to a new Pages URL.
