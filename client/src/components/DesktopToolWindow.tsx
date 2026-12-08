@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { X, Save, Search, ExternalLink, Download, Upload, Plus, Minus, RotateCcw, Monitor, Palette, FileText, Code2, Settings2, Package, Calculator, Image as ImageIcon, Globe, Activity, Eye, Play, Trash2, Check } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import "./DesktopToolWindow.css";
+import { X, Save, Search, ExternalLink, Download, Upload, Monitor, Package, Calculator, Image as ImageIcon, Globe, Activity, Eye } from "lucide-react";
 
 type Props = { app: string; onClose: () => void };
 const STORE_KEY = "opeclax.desktop-tools.v1";
 const readStore = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch { return {}; } };
 const writeStore = (key: string, value: string) => { const all = readStore(); all[key] = value; localStorage.setItem(STORE_KEY, JSON.stringify(all)); };
-const toolNames = ["Code", "Settings", "App Store", "Calculator", "Docume...", "Google", "Firefox", "GIMP", "Image Vi...", "System ...", "Text Editor", "XEyes"];
 
 function CalculatorTool() {
   const [expr, setExpr] = useState("0");
