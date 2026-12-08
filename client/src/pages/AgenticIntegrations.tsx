@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Bot, CheckCircle2, CircleAlert, ExternalLink, KeyRound, Plug, ShieldCheck, Workflow, Wrench } from "lucide-react";
 import { Link } from "wouter";
-import { AGENTIC_ACCESS_URL, AGENTIC_API_BASE } from "../lib/agentic-storage";
+import { getAgenticAuthUrl, AGENTIC_API_BASE } from "../lib/agentic-storage";
 
 type ProviderStatus = { ok: boolean; provider: string; api: string; enabled: boolean; configured: boolean; model: string | null; capabilities: string[]; unavailable: string[] };
 
@@ -23,7 +23,7 @@ export default function AgenticIntegrations() {
   async function refresh() {
     setLoading(true); setError("");
     try {
-      const response = await fetch(`${AGENTIC_API_BASE}/api/agentic/status`, { credentials: "include", cache: "no-store" });
+      const response = await fetch(`${AGENTIC_API_BASE}/api/agentic/status`, { credentials: "omit", cache: "no-store" });
       if (!response.ok) throw new Error(`API status HTTP ${response.status}`);
       setStatus(await response.json() as ProviderStatus);
     } catch (e) { setError(e instanceof Error ? e.message : "Không đọc được trạng thái provider."); }
@@ -51,14 +51,14 @@ export default function AgenticIntegrations() {
     <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
       <div><div className="text-[10px] uppercase tracking-[.2em] text-[#777]">Platform extensions</div><h1 className="mt-1 text-2xl font-semibold">Integrations & Runtime</h1><p className="mt-2 max-w-2xl text-xs leading-5 text-[#888]">Kết nối AI qua backend, quản lý công cụ và quyền thực thi. API key không bao giờ được gửi xuống trình duyệt.</p></div>
       <section className="border border-[#303030] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><Bot size={17}/><h2 className="text-sm font-semibold">OpenAI Responses API</h2></div><div className="flex gap-2"><a href={AGENTIC_ACCESS_URL} target="_blank" rel="noreferrer" className="flex h-8 items-center border border-[#444] px-3 text-[10px] text-[#aaa] hover:text-white">Authorize Preview</a><button onClick={()=>void refresh()} className="h-8 border border-[#444] px-3 text-[10px] hover:bg-white hover:text-black">Refresh status</button></div></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><Bot size={17}/><h2 className="text-sm font-semibold">OpenAI Responses API</h2></div><div className="flex gap-2"><a href={getAgenticAuthUrl()} className="flex h-8 items-center border border-[#444] px-3 text-[10px] text-[#aaa] hover:text-white">Authorize Preview</a><button onClick={()=>void refresh()} className="h-8 border border-[#444] px-3 text-[10px] hover:bg-white hover:text-black">Refresh status</button></div></div>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <div className="border border-[#292929] p-3"><div className="text-[10px] uppercase tracking-wider text-[#777]">Provider</div><div className="mt-2 text-sm">OpenAI</div></div>
           <div className="border border-[#292929] p-3"><div className="text-[10px] uppercase tracking-wider text-[#777]">Connection</div><div className="mt-2 text-sm">{loading?"Checking…":status?.enabled?"Enabled":"Disabled"}</div></div>
           <div className="border border-[#292929] p-3"><div className="text-[10px] uppercase tracking-wider text-[#777]">Model</div><div className="mt-2 text-sm">{status?.model ?? "Not configured"}</div></div>
         </div>
         <div className="mt-3 flex items-start gap-2 text-[11px] text-[#999]">{status?.enabled?<CheckCircle2 size={14} className="mt-0.5 text-emerald-300"/>:<CircleAlert size={14} className="mt-0.5 text-amber-300"/>}<span>{loading?"Đang kiểm tra cấu hình server…":status?.enabled?"Provider đã bật. Request có thể phát sinh chi phí theo mức sử dụng API.":"Provider đang OFF hoặc server chưa được cấu hình. Không gửi request và không phát sinh chi phí."}</span></div>
-        {error&&<div className="mt-3 border border-amber-900 p-3 text-xs text-amber-200">{error}. Mở Authorize Preview, đăng nhập Cloudflare Access rồi bấm Refresh status.</div>}
+        {error&&<div className="mt-3 border border-amber-900 p-3 text-xs text-amber-200">{error}. Mở Authorize Preview, đăng nhập GitHub rồi bấm Refresh status.</div>}
         <div className="mt-4 border-t border-[#252525] pt-4"><label className="text-[10px] uppercase tracking-wider text-[#777]">Provider smoke test</label><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} rows={3} className="mt-2 w-full border border-[#333] bg-black p-3 text-xs outline-none focus:border-[#777]"/><button disabled={!status?.enabled||running||!prompt.trim()} onClick={()=>void testProvider()} className="mt-2 h-9 border border-[#555] px-3 text-xs hover:bg-white hover:text-black disabled:cursor-not-allowed disabled:opacity-40">{running?"Running…":"Send test request"}</button>{answer&&<pre className="mt-3 whitespace-pre-wrap border border-[#292929] bg-[#0b0b0b] p-3 text-xs leading-5">{answer}</pre>}</div>
         <div className="mt-4 flex flex-wrap gap-3 text-[11px]"><a className="flex items-center gap-1 text-[#aaa] hover:text-white" href="https://platform.openai.com/home" target="_blank" rel="noreferrer">OpenAI Platform <ExternalLink size={11}/></a><a className="flex items-center gap-1 text-[#aaa] hover:text-white" href="https://developers.openai.com/api/docs" target="_blank" rel="noreferrer">API documentation <ExternalLink size={11}/></a></div>
       </section>
