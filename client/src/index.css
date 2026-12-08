@@ -46,3 +46,8 @@ button,
 [data-slot="button"] {
   border-radius: 0 !important;
 }
+
+/* Square app-launcher tiles: Terminal, Files, Code, Settings and all installed apps. */
+.desktop-icon {
+  border-radius: 0 !important;
+}
