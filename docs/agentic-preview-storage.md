@@ -16,7 +16,7 @@ The D1 database is isolated from both AutoBot databases. The Worker binds only t
 
 ## Authentication and data boundaries
 
-GitHub OAuth is the application authentication provider. The Worker validates the OAuth `state`, exchanges the one-time code server-side, reads the GitHub numeric user ID, and creates a seven-day opaque session. Only a SHA-256 hash of the session token is stored in D1; the browser receives an HttpOnly, Secure cookie. The GitHub OAuth Client Secret is a Worker secret and is never exposed to browser code or committed to Git.
+GitHub OAuth is the application authentication provider. The Worker validates the OAuth `state`, exchanges the one-time code server-side, reads the GitHub numeric user ID, and creates a seven-day opaque session. Only a SHA-256 hash of the session token is stored in D1; the browser receives an HttpOnly, Secure cookie. The GitHub OAuth Client Secret is a Worker secret and is never exposed to browser code or committed to Git. Login is restricted by the `GITHUB_ALLOWED_USERS` Worker variable; set it to the approved GitHub login (for this Preview, `zskbot`).
 
 Records are partitioned by immutable GitHub numeric user ID (`github:<id>`), not by mutable username or email. The Worker fails closed for record and event routes when no valid session exists. CORS remains restricted to the OPECLAX GitHub Pages origin and matching OPECLAX Pages preview hosts. The Worker console is same-origin with its API. Cross-site cookie behavior from external Pages origins must be verified in Safari before declaring the full React Studio integration complete.
 
@@ -42,10 +42,12 @@ Use the checked-in `wrangler.toml` and `migrations/0001_agentic_storage.sql` fro
 
 1. Confirm the D1 database contains `agentic_records` and `agentic_events`.
 2. Confirm Worker settings bind `DB` to the exact D1 UUID above.
-3. Configure the GitHub OAuth App callback as `https://opeclax-agentic-preview-api.websandbox-autobot-staging.workers.dev/auth/callback` and add Worker secrets `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
-4. Open the Worker Preview console and sign in with GitHub.
-5. Create or edit a test workspace snapshot and verify it appears in D1.
-6. Open another browser session with the same GitHub account and verify the snapshot loads.
-7. Sign in with a different GitHub account and confirm it cannot read the first account's rows.
+3. Create a GitHub OAuth App with homepage `https://opeclax-agentic-preview-api.websandbox-autobot-staging.workers.dev/` and callback `https://opeclax-agentic-preview-api.websandbox-autobot-staging.workers.dev/auth/callback`.
+4. Configure Worker variables/secrets: `GITHUB_CLIENT_ID` (variable), `GITHUB_CLIENT_SECRET` (secret), and `GITHUB_ALLOWED_USERS=zskbot` (variable). Never put the client secret in Git or chat.
+5. Apply D1 migration `0002_github_oauth_sessions.sql` before deploying the updated Worker. Only after OAuth secrets are configured and the new Worker is ready, remove the Cloudflare Access application protecting this Worker; do not disable Access earlier.
+6. Open the Worker Preview console and sign in with the allowlisted GitHub account.
+7. Create or edit a test workspace snapshot and verify it appears in D1.
+8. Open another browser session with the same GitHub account and verify the snapshot loads.
+9. Sign in with a non-allowlisted GitHub account and confirm access is denied.
 
 GitHub Actions currently fails before any workflow step starts; no TypeScript/build/test result is claimed until the CI runner issue is resolved. Creating a dedicated Pages UI project in Cloudflare Primary also returned Cloudflare error 8000011 (internal Pages Git installation issue), so the Worker API is deployed but the frontend branch has not yet been built/deployed to a new Pages URL.
