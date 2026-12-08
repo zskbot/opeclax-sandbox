@@ -137,9 +137,9 @@ export default {
       if (!type || !name) return json({ ok: false, error: "TYPE_AND_NAME_REQUIRED" }, 400, corsOrigin);
       if (serialized.length > 16000) return json({ ok: false, error: "PAYLOAD_TOO_LARGE" }, 413, corsOrigin);
       const id = crypto.randomUUID(), now = new Date().toISOString();
-      const saved = await env.DB.prepare("INSERT INTO agentic_records (id, owner_id, record_type, name, payload_json, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT(owner_id, record_type, name) DO UPDATE SET payload_json = excluded.payload_json, updated_at = excluded.updated_at, version = agentic_records.version + 1 RETURNING id, version").bind(id, email, type, name, serialized, now, now).first();
+      const saved = await env.DB.prepare("INSERT INTO agentic_records (id, owner_id, record_type, name, payload_json, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT(owner_id, record_type, name) DO UPDATE SET payload_json = excluded.payload_json, updated_at = excluded.updated_at, version = agentic_records.version + 1 RETURNING id, version").bind(id, ownerId, type, name, serialized, now, now).first();
       const savedId = saved?.id || id;
-      await env.DB.prepare("INSERT INTO agentic_events (id, owner_id, record_id, event_type, payload_json, created_at) VALUES (?, ?, ?, 'record.upserted', ?, ?)").bind(crypto.randomUUID(), email, savedId, JSON.stringify({ type, name, version: saved?.version || 1 }), now).run();
+      await env.DB.prepare("INSERT INTO agentic_events (id, owner_id, record_id, event_type, payload_json, created_at) VALUES (?, ?, ?, 'record.upserted', ?, ?)").bind(crypto.randomUUID(), ownerId, savedId, JSON.stringify({ type, name, version: saved?.version || 1 }), now).run();
       return json({ ok: true, id: savedId, version: saved?.version || 1, type, name, updatedAt: now }, 200, corsOrigin);
     }
     if (url.pathname === "/api/agentic/events" && request.method === "GET") {
