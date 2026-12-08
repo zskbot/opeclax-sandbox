@@ -52,7 +52,7 @@ const sessionCookie = token => "agentic_session=" + encodeURIComponent(token) + 
 const stateCookie = (state, returnTo = "") => "agentic_oauth_state=" + encodeURIComponent(JSON.stringify({ state, returnTo })) + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600";
 const readSession = async (request, env) => {
   const authorization = request.headers.get("Authorization") || "";
-  const bearer = authorization.match(/^Bearer\\s+([a-f0-9]{64})$/i)?.[1] || "";
+  const bearer = authorization.match(/^Bearer\s+([a-f0-9]{64})$/i)?.[1] || "";
   const token = bearer || cookieValue(request, "agentic_session");
   if (!token || token.length < 40) return null;
   const tokenHash = await sha256(token);
