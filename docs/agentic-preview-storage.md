@@ -44,7 +44,7 @@ Use the checked-in `wrangler.toml` and `migrations/0001_agentic_storage.sql` fro
 2. Confirm Worker settings bind `DB` to the exact D1 UUID above.
 3. Create a GitHub OAuth App with homepage `https://opeclax-agentic-preview-api.websandbox-autobot-staging.workers.dev/` and callback `https://opeclax-agentic-preview-api.websandbox-autobot-staging.workers.dev/auth/callback`.
 4. Configure Worker variables/secrets: `GITHUB_CLIENT_ID` (variable), `GITHUB_CLIENT_SECRET` (secret), and `GITHUB_ALLOWED_USERS=zskbot` (variable). Never put the client secret in Git or chat.
-5. Apply D1 migration `0002_github_oauth_sessions.sql` before deploying the updated Worker. Only after OAuth secrets are configured and the new Worker is ready, remove the Cloudflare Access application protecting this Worker; do not disable Access earlier.
+5. Apply D1 migration `0002_github_oauth_sessions.sql`, configure the GitHub OAuth secrets, and deploy the Worker. GitHub OAuth is the sole application login for this isolated Preview; no Cloudflare Access application is required.
 6. Open the Worker Preview console and sign in with the allowlisted GitHub account.
 7. Create or edit a test workspace snapshot and verify it appears in D1.
 8. Open another browser session with the same GitHub account and verify the snapshot loads.
