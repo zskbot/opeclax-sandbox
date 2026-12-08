@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Activity, Bot, Check, ChevronRight, CircleAlert, Clock3, GitBranch, Layers3, ListChecks, Pause, Play, Plus, RotateCcw, ShieldCheck, Square, Workflow, X } from "lucide-react";
 import { Link } from "wouter";
+import { getAgenticAuthUrl, loadSharedWorkspace, saveSharedWorkspace } from "../lib/agentic-storage";
 
 type Agent = { id: string; name: string; role: string; tools: string[]; enabled: boolean };
 type Step = { id: string; name: string; agentId: string; kind: "plan" | "execute" | "review"; instruction: string };
@@ -41,8 +42,54 @@ export default function AgenticStudio() {
   const [busy, setBusy] = useState(false);
   const [activeRun, setActiveRun] = useState<Run | null>(null);
   const [notice, setNotice] = useState("Mọi tác vụ đang chạy ở local simulation; chưa kết nối shell, GUI hoặc API bên ngoài.");
+  const [sharedReady, setSharedReady] = useState(false);
+  const [syncState, setSyncState] = useState<"connecting" | "connected" | "local">("connecting");
 
-  useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify(data)); } catch { setNotice("Không thể lưu localStorage trên trình duyệt này."); } }, [data]);
+  useEffect(() => {
+    let cancelled = false;
+    void loadSharedWorkspace().then(snapshot => {
+      if (cancelled) return;
+      if (snapshot) setData(snapshot);
+      setSyncState("connected");
+    }).catch(() => {
+      if (!cancelled) setSyncState("local");
+    }).finally(() => {
+      if (!cancelled) setSharedReady(true);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    try { localStorage.setItem(STORE, JSON.stringify(data)); }
+    catch { setNotice("Không thể lưu localStorage trên trình duyệt này."); }
+  }, [data]);
+
+  useEffect(() => {
+    if (!sharedReady || syncState !== "connected") return;
+    let cancelled = false;
+    void saveSharedWorkspace(data).then(() => {
+      if (!cancelled) setNotice("Đã đồng bộ workspace lên D1 Preview dùng chung. Workflow vẫn chạy ở chế độ mô phỏng.");
+    }).catch(() => {
+      if (!cancelled) {
+        setSyncState("local");
+        setNotice("Không ghi được D1 Preview. Dữ liệu vẫn còn trong local cache; hãy đăng nhập GitHub trong Worker Preview rồi kết nối lại.");
+      }
+    });
+    return () => { cancelled = true; };
+  }, [data, sharedReady, syncState]);
+
+  async function reconnectSharedStorage() {
+    setSyncState("connecting");
+    try {
+      const snapshot = await loadSharedWorkspace();
+      if (snapshot) setData(snapshot);
+      setSyncState("connected");
+      setNotice("Đã kết nối shared D1 Preview.");
+    } catch {
+      setSyncState("local");
+      setNotice("Chưa có GitHub session. Mở Authorize storage, đăng nhập GitHub rồi bấm Reconnect.");
+    }
+  }
   const workflow = data.workflows.find(w => w.id === selectedWorkflow) ?? data.workflows[0];
   const latestRuns = useMemo(() => [...data.runs].sort((a,b) => b.startedAt.localeCompare(a.startedAt)), [data.runs]);
   const appendEvent = (run: Run, level: RunEvent["level"], message: string): Run => ({ ...run, events: [...run.events, { id: uid(), at: now(), level, message }] });
@@ -94,7 +141,11 @@ export default function AgenticStudio() {
   return <main className="min-h-screen bg-[#050505] text-[#eee]">
     <header className="flex h-14 items-center justify-between border-b border-[#262626] px-4 sm:px-6">
       <div className="flex items-center gap-3"><Link href="/" className="grid h-8 w-8 place-items-center border border-[#303030] text-[#aaa] hover:text-white"><ChevronRight className="rotate-180" size={16}/></Link><div className="grid h-7 w-7 place-items-center bg-white text-black"><Layers3 size={16}/></div><div><div className="text-sm font-semibold tracking-wide">OPECLAX <span className="font-normal text-[#888]">AGENTIC</span></div><div className="text-[10px] uppercase tracking-[.18em] text-[#666]">MVP · Preview</div></div></div>
-      <span className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-amber-300"><span className="h-1.5 w-1.5 bg-amber-400"/> Local simulation</span>
+      <div className="flex items-center gap-2">
+        <a href={getAgenticAuthUrl()} className="flex h-8 items-center border border-[#333] px-2 text-[10px] text-[#aaa] hover:text-white">Authorize storage</a>
+        <button onClick={() => void reconnectSharedStorage()} className="h-8 border border-[#444] px-2 text-[10px] hover:bg-white hover:text-black">Reconnect</button>
+        <span className={`flex items-center gap-2 text-[10px] uppercase tracking-wider ${syncState === "connected" ? "text-emerald-300" : "text-amber-300"}`}><span className={`h-1.5 w-1.5 ${syncState === "connected" ? "bg-emerald-400" : "bg-amber-400"}`}/> {syncState === "connected" ? "D1 shared" : syncState === "connecting" ? "Connecting" : "Local cache"}</span>
+      </div>
     </header>
     <div className="mx-auto grid max-w-[1500px] gap-5 p-4 md:grid-cols-[220px_1fr] md:p-6">
       <aside className="space-y-4">
@@ -103,7 +154,7 @@ export default function AgenticStudio() {
         <div className="border border-[#262626] p-3"><div className="flex items-center gap-2 text-xs text-emerald-300"><ShieldCheck size={14}/> Safety boundary</div><p className="mt-2 text-[11px] leading-5 text-[#777]">Chỉ mô phỏng node và lưu log local. Không chạy code, shell, GUI, network hoặc công cụ ghi dữ liệu.</p></div>
       </aside>
       <section className="min-w-0 space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3"><div><div className="text-[10px] uppercase tracking-[.2em] text-[#777]">Agent orchestration / Preview</div><h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{nav.find(n => n.id === tab)?.label}</h1><p className="mt-1 text-xs text-[#888]">Tạo agent, thiết kế workflow và kiểm tra nhật ký thực thi.</p></div><Link href="/cloud" className="flex h-9 items-center gap-2 border border-[#333] px-3 text-xs text-[#aaa] hover:text-white">Cloud Sandbox <ChevronRight size={14}/></Link></div>
+        <div className="flex flex-wrap items-end justify-between gap-3"><div><div className="text-[10px] uppercase tracking-[.2em] text-[#777]">Agent orchestration / Preview</div><h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{nav.find(n => n.id === tab)?.label}</h1><p className="mt-1 text-xs text-[#888]">Tạo agent, thiết kế workflow và kiểm tra nhật ký thực thi.</p></div><Link href="/cloud" className="flex h-9 items-center gap-2 border border-[#333] px-3 text-xs text-[#aaa] hover:text-white">Cloud Sandbox <ChevronRight size={14}/></Link><Link href="/agents/integrations" className="flex h-9 items-center gap-2 border border-[#333] px-3 text-xs text-[#aaa] hover:text-white">Integrations <ChevronRight size={14}/></Link></div>
         <div className="border border-[#303030] bg-[#0c0c0c] px-3 py-2 text-[11px] text-[#aaa]">{notice}</div>
         {tab === "overview" && <div className="space-y-4">
           <div className="grid gap-2 sm:grid-cols-3">{[{label:"Agents",value:data.agents.length},{label:"Workflows",value:data.workflows.length},{label:"Runs",value:data.runs.length}].map(x=><div key={x.label} className="border border-[#262626] p-4"><div className="text-[10px] uppercase tracking-widest text-[#777]">{x.label}</div><div className="mt-2 text-3xl tabular-nums">{x.value}</div></div>)}</div>
@@ -122,7 +173,7 @@ export default function AgenticStudio() {
           </div>}
         </div>}
         {tab === "runs" && <div className="space-y-3">
-          <div className="flex items-center justify-between"><div className="text-xs text-[#888]">{data.runs.length} recorded runs · local browser storage</div><button onClick={clearHistory} className="flex h-8 items-center gap-2 border border-[#333] px-2 text-[10px] text-[#999] hover:text-white"><RotateCcw size={12}/> Clear history</button></div>
+          <div className="flex items-center justify-between"><div className="text-xs text-[#888]">{data.runs.length} recorded runs · {syncState === "connected" ? "shared D1 storage" : "local browser cache"}</div><button onClick={clearHistory} className="flex h-8 items-center gap-2 border border-[#333] px-2 text-[10px] text-[#999] hover:text-white"><RotateCcw size={12}/> Clear history</button></div>
           {latestRuns.map(run=><article key={run.id} className="border border-[#292929] p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><div className="text-xs font-medium">{run.workflowName}</div><div className="mt-1 text-[10px] text-[#777]">{new Date(run.startedAt).toLocaleString("vi-VN")} · {run.durationMs} ms · {run.id.slice(0,12)}</div></div><span className="border border-emerald-900 px-2 py-1 text-[9px] text-emerald-300">{run.status.toUpperCase()}</span></div><div className="mt-3 space-y-2 border-t border-[#222] pt-3">{run.events.map(ev=><div key={ev.id} className="grid grid-cols-[70px_1fr] gap-2 text-[10px]"><span className="text-[#666]">{new Date(ev.at).toLocaleTimeString("vi-VN")}</span><span className={ev.level==="success"?"text-emerald-300":ev.level==="warning"?"text-amber-300":"text-[#aaa]"}>{ev.message}</span></div>)}</div></article>)}
           {!latestRuns.length&&<div className="border border-dashed border-[#333] p-10 text-center text-xs text-[#666]">Chưa có nhật ký. Chạy workflow trong Workflow Studio để bắt đầu.</div>}
         </div>}

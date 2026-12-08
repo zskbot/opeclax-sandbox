@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - feat/agentic-mvp-preview
+      - feat/agentic-d1-preview
   pull_request:
     branches:
       - feat/agentic-platform-integration-preview
+      - feat/agentic-mvp-preview
 
 permissions:
   contents: read
